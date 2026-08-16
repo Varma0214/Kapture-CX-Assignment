@@ -1,0 +1,127 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "verify_customer",
+      "description": "Verifies the caller's identity against the account record using the last 4 digits of PAN or their birth year. Must succeed before any debt/EMI details are disclosed.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "description": "Customer's account ID, e.g. ACC-88392"
+          },
+          "verification_code": {
+            "type": "string",
+            "description": "The 4-digit PAN suffix or 4-digit birth year provided by the caller"
+          }
+        },
+        "required": ["account_id", "verification_code"]
+      }
+    },
+    "server": {
+      "url": "https://YOUR-NGROK-OR-DEPLOY-URL/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "log_promise_to_pay",
+      "description": "Logs the payment date and amount the customer committed to.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "ptp_date": {
+            "type": "string",
+            "description": "ISO-8601 date (or clearly resolvable date phrase) the customer agreed to pay by, e.g. 2026-08-21"
+          },
+          "amount": {
+            "type": "number",
+            "description": "Amount in INR the customer agreed to pay"
+          }
+        },
+        "required": ["account_id", "ptp_date", "amount"]
+      }
+    },
+    "server": {
+      "url": "https://YOUR-NGROK-OR-DEPLOY-URL/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "send_payment_link",
+      "description": "Triggers a payment link to the customer's registered number via SMS and/or WhatsApp.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "channel": {
+            "type": "string",
+            "enum": ["SMS", "WhatsApp", "BOTH"]
+          }
+        },
+        "required": ["account_id", "channel"]
+      }
+    },
+    "server": {
+      "url": "https://YOUR-NGROK-OR-DEPLOY-URL/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "escalate_to_agent",
+      "description": "Routes the call/case to a human agent for hardship requests or disputes that are outside the bot's authority to resolve.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "reason": {
+            "type": "string",
+            "enum": ["HARDSHIP_REQUEST", "DISPUTE"]
+          }
+        },
+        "required": ["account_id", "reason"]
+      }
+    },
+    "server": {
+      "url": "https://YOUR-NGROK-OR-DEPLOY-URL/webhook"
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "mark_disposition",
+      "description": "Logs the final outcome of the call. Must be called exactly once before the call ends.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "account_id": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PTP_AGREED",
+              "ALREADY_PAID",
+              "DISPUTED",
+              "HARDSHIP_ESCALATED",
+              "WRONG_PERSON",
+              "DO_NOT_CALL",
+              "NO_RESPONSE",
+              "TERMINATED_ABUSE"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "description": "Free-text context, e.g. payment reference given by customer"
+          }
+        },
+        "required": ["account_id", "status"]
+      }
+    },
+    "server": {
+      "url": "https://YOUR-NGROK-OR-DEPLOY-URL/webhook"
+    }
+  }
+]

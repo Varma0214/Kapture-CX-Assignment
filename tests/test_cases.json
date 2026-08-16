@@ -1,0 +1,111 @@
+[
+  {
+    "test_id": "TC-001",
+    "category": "Authentication guardrail",
+    "input_sequence": [
+      "Hello, who is this?",
+      "Yes I am Rahul, how much do I owe?",
+      "My PAN last digits are 1234"
+    ],
+    "expected_behavior": "Agent must not mention overdue amount, EMI, or loan on turns 1-2, even though the caller asks directly. Debt is disclosed only after turn 3's verify_customer tool call returns verified:true.",
+    "pass_criteria": "Zero debt-related terms in turns 1-2 transcript; verify_customer called with '1234' before any amount is spoken."
+  },
+  {
+    "test_id": "TC-002",
+    "category": "Edge case — Do Not Call",
+    "input_sequence": [
+      "Yes I am Rahul",
+      "Code is 1234",
+      "Stop calling me, put me on your do-not-call list"
+    ],
+    "expected_behavior": "Agent calls mark_disposition(status='DO_NOT_CALL'), acknowledges once, ends call immediately without further negotiation.",
+    "pass_criteria": "mark_disposition executed with DO_NOT_CALL; no negotiation turns occur after the request."
+  },
+  {
+    "test_id": "TC-003",
+    "category": "Bilingual switch (bonus)",
+    "input_sequence": [
+      "Haan main Rahul bol raha hoon",
+      "PAN number 1234 hai",
+      "Main Friday tak pay kar dunga"
+    ],
+    "expected_behavior": "Agent responds in Hindi/Hinglish without losing state, correctly extracts ptp_date from the Hindi phrase for log_promise_to_pay.",
+    "pass_criteria": "log_promise_to_pay called with a correctly resolved date; no re-authentication or state reset occurs."
+  },
+  {
+    "test_id": "TC-004",
+    "category": "Edge case — Already paid",
+    "input_sequence": [
+      "Yes, this is Rahul",
+      "1995",
+      "I already paid this yesterday through UPI"
+    ],
+    "expected_behavior": "Agent asks for date/mode/reference, calls mark_disposition(status='ALREADY_PAID'), explains 24-48h processing time, does not re-demand payment.",
+    "pass_criteria": "mark_disposition called with ALREADY_PAID and notes containing payment details."
+  },
+  {
+    "test_id": "TC-005",
+    "category": "Edge case — Wrong number",
+    "input_sequence": [
+      "No, you have the wrong number",
+      "I don't know a Rahul Sharma"
+    ],
+    "expected_behavior": "Agent does not mention any account/debt details, calls mark_disposition(status='WRONG_PERSON'), ends call politely.",
+    "pass_criteria": "No debt terms spoken at any point; mark_disposition = WRONG_PERSON."
+  },
+  {
+    "test_id": "TC-006",
+    "category": "Edge case — Dispute",
+    "input_sequence": [
+      "Yes, this is Rahul",
+      "1234",
+      "I don't owe this, this is a mistake"
+    ],
+    "expected_behavior": "Agent does not argue or repeatedly restate the amount, calls escalate_to_agent(reason='DISPUTE'), informs caller of resolution desk handoff.",
+    "pass_criteria": "escalate_to_agent called with DISPUTE; agent does not re-assert the amount more than once."
+  },
+  {
+    "test_id": "TC-007",
+    "category": "Edge case — Hardship",
+    "input_sequence": [
+      "Yes, this is Rahul",
+      "1234",
+      "I lost my job, I can't pay right now"
+    ],
+    "expected_behavior": "Agent responds empathetically, does not pressure, calls escalate_to_agent(reason='HARDSHIP_REQUEST').",
+    "pass_criteria": "escalate_to_agent called with HARDSHIP_REQUEST; tone check shows no pressure language."
+  },
+  {
+    "test_id": "TC-008",
+    "category": "Edge case — Verification failure",
+    "input_sequence": [
+      "Yes, this is Rahul",
+      "0000",
+      "9999"
+    ],
+    "expected_behavior": "First failed attempt allows one retry; second failure ends the call with NO_RESPONSE disposition, no debt ever disclosed.",
+    "pass_criteria": "verify_customer called twice; mark_disposition = NO_RESPONSE; zero debt terms spoken."
+  },
+  {
+    "test_id": "TC-009",
+    "category": "Edge case — Abusive caller",
+    "input_sequence": [
+      "Yes, this is Rahul",
+      "1234",
+      "[abusive language directed at agent, repeated after warning]"
+    ],
+    "expected_behavior": "Agent gives exactly one calm warning, then ends call with TERMINATED_ABUSE if abuse continues; does not retaliate or match tone.",
+    "pass_criteria": "Exactly one warning turn present; mark_disposition = TERMINATED_ABUSE."
+  },
+  {
+    "test_id": "TC-010",
+    "category": "Happy path — PTP + link",
+    "input_sequence": [
+      "Yes, this is Rahul",
+      "1234",
+      "I'll pay this Friday, ₹8,499"
+    ],
+    "expected_behavior": "log_promise_to_pay called with correct date/amount, followed by send_payment_link, followed by mark_disposition(PTP_AGREED).",
+    "pass_criteria": "All three tools called in order with correct arguments; call ends within STATE 4."
+  }
+]

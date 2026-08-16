@@ -1,0 +1,47 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant Tel as Telephony / SIP
+    participant Vapi as Vapi Engine (Orchestrator)
+    participant STT as Deepgram Nova-2 (STT)
+    participant LLM as GPT-4o (LLM)
+    participant Srv as Mock Webhook API
+    participant TTS as ElevenLabs/Cartesia (TTS)
+
+    Customer->>Tel: Answers call
+    Tel->>Vapi: Bridge audio stream
+    Vapi->>STT: Stream audio
+    STT-->>Vapi: Transcript ("Yes, this is Rahul")
+
+    rect rgb(240,240,240)
+        note over Vapi,LLM: STATE: AUTH_PENDING (no debt fields in context)
+        Vapi->>LLM: transcript + call_state
+        LLM-->>Vapi: "Confirm last 4 digits of PAN or DOB year"
+        Vapi->>TTS: synthesize
+        TTS-->>Customer: audio
+        Customer->>Vapi: "1234"
+        Vapi->>LLM: transcript
+        LLM->>Srv: verify_customer(account_id, "1234")
+        Srv-->>LLM: {verified: true}
+        note over Vapi: State store flips call_state -> AUTHENTICATED,<br/>debt fields now injected into context
+    end
+
+    rect rgb(220,245,220)
+        note over Vapi,LLM: STATE: NEGOTIATION
+        LLM-->>Vapi: "₹8,499 overdue by 12 days, can you pay today?"
+        Vapi->>TTS: synthesize
+        TTS-->>Customer: audio
+        Customer->>Vapi: "I'll pay Friday"
+        LLM->>Srv: log_promise_to_pay(date, amount)
+        Srv-->>LLM: {success, ptp_id}
+        LLM->>Srv: send_payment_link(channel: SMS)
+        Srv-->>LLM: {success}
+    end
+
+    rect rgb(255,240,230)
+        note over Vapi,LLM: STATE: CLOSING
+        LLM->>Srv: mark_disposition(status: PTP_AGREED)
+        Srv-->>LLM: {success, timestamp}
+        LLM-->>Vapi: goodbye message
+        Vapi->>Customer: end call
+    end
